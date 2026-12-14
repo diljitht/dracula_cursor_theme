@@ -7,6 +7,8 @@ import subprocess
 import tomllib
 import json
 import re
+import shutil
+import tempfile
 import zipfile
 
 from typing import Any
@@ -17,6 +19,8 @@ from pathlib import Path
 logger = logging.getLogger()
 
 THEME_NAME = 'dracula-cursor-theme'
+ROOT = Path(__file__).resolve().parent.parent
+X11_TOOLS = ('rsvg-convert', 'xcursorgen')
 
 XCURSOR_LINK_MAP = {
     'adwaita': [
@@ -55,12 +59,13 @@ class Utils:
     def run(cls, cmd: str | list[str], *, wait: bool = False, **kwargs) -> subprocess.Popen:
         p = subprocess.Popen(cmd, shell=isinstance(cmd, str), **kwargs)
         if p and wait:
-            p.wait()
+            if p.wait() != 0:
+                raise subprocess.CalledProcessError(p.returncode, cmd)
         return p
 
     @classmethod
     def traverse_dir(cls, rootdir: Path, depth_limit: int = 8) -> Iterable[Path]:
-        for path in rootdir.iterdir():
+        for path in sorted(rootdir.iterdir()):
             if path.is_file():
                 yield path
             elif path.is_dir() and depth_limit > 0:
@@ -105,7 +110,7 @@ class Utils:
 
     @classmethod
     def gen_res_symlinks(cls, dst_dir: str, src_dirs: list[str], src_prefix=''):
-        dst = Path(dst_dir)
+        dst = Path(dst_dir).resolve()
         if not dst.is_dir():
             dst.mkdir(parents=True)
 
@@ -160,7 +165,7 @@ class XManifest:
         lines.append('[Icon Theme]')
         lines.append(f'Name={self.name}')
         lines.append(f'Comment={self.description}')
-        lines.append('Inherits=hicolor')
+        lines.append('Inherits=Adwaita')
         return '\n'.join(lines)
 
     def write(self, cdir: str = ''):
@@ -230,10 +235,10 @@ class CursorMeta:
             if dst.suffix == '.svg':
                 Utils.svg_recolor(render.color_maps, src, dst)
             elif dst.suffix == '.png':
-                tmp = Path('/tmp/.cursor.0248.svg')
-                Utils.svg_recolor(render.color_maps, src, tmp)
-                Utils.svg_convert(tmp, dst, size, size)
-                tmp.unlink()
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    tmp = Path(tmp_dir) / 'cursor.svg'
+                    Utils.svg_recolor(render.color_maps, src, tmp)
+                    Utils.svg_convert(tmp, dst, size, size)
             else:
                 logger.warning(f'cursor `{self.name}`: undefined render suffix: {dst}')
 
@@ -250,7 +255,7 @@ class CursorMeta:
 
     def post_setup(self, cdir: str = '', fmt: str = 'hypr', link: str = 'none'):
         dirPath = cdir if cdir else self.name
-        Utils.run(['rm', '-rf', dirPath], wait=True)
+        shutil.rmtree(dirPath)
         if fmt == 'x11':
             path = Path(f'{dirPath}.xcur').rename(dirPath)
             self.post_x11_symlink(str(path.parent), link)
@@ -302,7 +307,7 @@ class CursorBuilder:
     config: dict[str, dict]  # cursor config
 
     doSetup: bool = True
-    x11Symlink: str = 'adwaita'
+    x11Symlink: str = 'all'
     outDir: str = 'out'
 
     def __init__(self):
@@ -311,7 +316,7 @@ class CursorBuilder:
     def parse_args(self, argv: list[str]) -> argparse.Namespace:
         parser = argparse.ArgumentParser(
             prog='cursor_utils',
-            description='utils to create hypr/X cursor for bibata cursor themes',
+            description='utils to create hypr/X cursor for the dracula cursor theme',
         )
 
         parser.add_argument('--no-setup', help='skip post setup', action='store_true')
@@ -321,8 +326,8 @@ class CursorBuilder:
         parser.add_argument(
             '--x11-symlink',
             help='symlink policy for x11 cursor theme',
-            choices=XCURSOR_LINK_MAP.keys(),
-            default='adwaita',
+            choices=['all', *XCURSOR_LINK_MAP],
+            default='all',
         )
         parser.add_argument('--out-dir', help='output dir', default='./out')
         parser.add_argument(
@@ -335,13 +340,13 @@ class CursorBuilder:
         return parser.parse_args(argv)
 
     def load_config(self):
-        with Path('./config/build.toml').open('rb') as f:
+        with (ROOT / 'config/build.toml').open('rb') as f:
             self.config = tomllib.load(f)
 
-        with Path('./svg/symlink.toml').open('rb') as f:
+        with (ROOT / 'svg/symlink.toml').open('rb') as f:
             self.res_symlink = tomllib.load(f)
 
-        with Path('./config/render.json').open('rb') as f:
+        with (ROOT / 'config/render.json').open('rb') as f:
             self.theme = json.load(f)
 
     def get_cursor_config(self) -> tuple[dict, dict]:
@@ -353,7 +358,7 @@ class CursorBuilder:
 
         if not Path(res_dir).exists():
             dir_name = spec['dir'].split('/')[-1]
-            Utils.gen_res_symlinks(res_dir, self.res_symlink[dir_name], src_prefix='svg/')
+            Utils.gen_res_symlinks(res_dir, self.res_symlink[dir_name], src_prefix=f'{ROOT}/svg/')
 
         yield CursorRender(THEME_NAME, spec['desc'], res_dir, spec['colors'])
 
@@ -409,13 +414,8 @@ class CursorBuilder:
         for render in self.get_renders():
             self.gen_cursor(render, fmt)
 
-    def run(self, argv: list[str]):
-        try:
-            args = self.parse_args(argv)
-        except Exception as e:
-            print(f'** failed to parse args: {e}')
-            return
-
+    def run(self, argv: list[str]) -> int:
+        args = self.parse_args(argv)
         Utils.config_logging(args.log_level.upper())
 
         self.doSetup = not args.no_setup
@@ -424,18 +424,29 @@ class CursorBuilder:
 
         if Path(self.outDir).exists():
             logger.error(f'output dir `{self.outDir}` already exist, abort')
-            return
+            return 1
 
         if not args.hypr and not args.x11:
-            logger.error('requre at least one of `hypr` or `x11`')
-            return
+            logger.error('require at least one of `hypr` or `x11`')
+            return 1
 
-        if args.hypr:
-            self.build('hypr')
-        if args.x11:
-            self.build('x11')
+        missing = [t for t in X11_TOOLS if args.x11 and not shutil.which(t)]
+        if missing:
+            logger.error(f'missing tools for x11: {", ".join(missing)}')
+            return 1
+
+        try:
+            if args.hypr:
+                self.build('hypr')
+            if args.x11:
+                self.build('x11')
+        except (OSError, subprocess.CalledProcessError) as e:
+            logger.error(f'build failed: {e}')
+            return 1
+
+        return 0
 
 
 if __name__ == '__main__':
     builder = CursorBuilder()
-    builder.run(sys.argv[1:] or ['-h'])
+    sys.exit(builder.run(sys.argv[1:] or ['-h']))

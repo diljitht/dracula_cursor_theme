@@ -3,7 +3,7 @@
     "desc": "A cursor theme for hyprcursor and xcursor based on dracula color scheme.",
     "dir": "svg/modern",
     "colors": [
-      { "match": "#0000FF", "replace": "#282A26" },
+      { "match": "#0000FF", "replace": "#282A36" },
       { "match": "#00FF00", "replace": "#BD93F9" },
       { "match": "#FE0000", "replace": "#FF5555" },
       { "match": "#5F3BE4", "replace": "#FF79C6" },
@@ -17,6 +17,12 @@
       { "match": "#FCB813", "replace": "#F1FA8C" },
       { "match": "#7EBA41", "replace": "#50FA7B" },
       { "match": "#32A0DA", "replace": "#8BE9FD" },
+      { "match": "#F27400", "replace": "#FFB86C" },
+      { "match": "#F1613A", "replace": "#FFB86C" },
+      { "match": "#FDBE2A", "replace": "#F1FA8C" },
+      { "match": "#96C865", "replace": "#50FA7B" },
+      { "match": "#4FADDF", "replace": "#8BE9FD" },
+      { "match": "black", "replace": "#282A36" },
       { "match": "white", "replace": "#F8F8F2" }
     ]
   }
