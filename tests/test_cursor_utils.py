@@ -135,6 +135,20 @@ class CursorUtilsTests(unittest.TestCase):
                         stray.add(value)
         self.assertEqual(stray, set())
 
+    def test_x_and_wayland_cursors_are_purple_with_a_dark_outline(self):
+        colors = CursorBuilder().theme[cursor_utils.THEME_NAME]['colors']
+        with tempfile.TemporaryDirectory() as tmp:
+            paints = {}
+            for name in ('X_cursor', 'wayland-cursor'):
+                out = Path(tmp, f'{name}.svg')
+                Utils.svg_recolor(colors, ROOT / 'svg/groups/shared' / f'{name}.svg', out)
+                paints[name] = re.findall(r'(fill|stroke)="(#[0-9A-F]{6})"', out.read_text())
+        self.assertEqual(paints['X_cursor'], [('fill', '#BD93F9'), ('stroke', '#282A36')])
+        self.assertEqual(
+            paints['wayland-cursor'],
+            [('fill', '#BD93F9'), ('stroke', '#282A36'), ('fill', '#F8F8F2')],
+        )
+
     def test_xcursor_theme_falls_back_to_adwaita(self):
         self.assertIn('Inherits=Adwaita', XManifest('n', 'd').dumps())
 

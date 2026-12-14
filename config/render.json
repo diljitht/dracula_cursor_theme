@@ -22,7 +22,6 @@
       { "match": "#FDBE2A", "replace": "#F1FA8C" },
       { "match": "#96C865", "replace": "#50FA7B" },
       { "match": "#4FADDF", "replace": "#8BE9FD" },
-      { "match": "black", "replace": "#282A36" },
       { "match": "white", "replace": "#F8F8F2" }
     ]
   }
