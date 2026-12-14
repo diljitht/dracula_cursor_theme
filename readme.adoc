@@ -7,6 +7,8 @@ which is based on the original https://github.com/ful1e5/Bibata_Cursor[Bibata_Cu
 This theme is specially adapted for the dracula color scheme and provides cursors for both
 hyprcursor and Xcursor environments with the iconic dark background and purple accents.
 
+image::docs/preview.svg[Preview of the Dracula cursors]
+
 
 == Build
 
@@ -23,15 +25,44 @@ hyprcursor and Xcursor environments with the iconic dark background and purple a
 # Arch Linux:  pacman -Syu python librsvg xorg-xcursorgen
 
 # 2. clone
-git clone https://github.com/diljitht/dracula_cursor_dracula.git
+git clone https://github.com/diljitht/dracula_cursor_theme.git
 
 # 3. build
-cd bibata_cursor_dracula
+cd dracula_cursor_theme
 python src/cursor_utils.py --hypr --x11 --out-dir ./out
 
 # 4. copy to user local icon theme
+mkdir -p ~/.local/share/icons
 cp -r ./out/dracula-cursor-theme ~/.local/share/icons/
 ```
+
+== Activate
+
+Releases built by CI attach `dracula-cursor-theme.tar.gz`, which can be used instead of building:
+
+```bash
+mkdir -p ~/.local/share/icons
+tar -xzf dracula-cursor-theme.tar.gz -C ~/.local/share/icons/
+```
+
+Then select the theme:
+
+```bash
+# Hyprland, current session
+hyprctl setcursor dracula-cursor-theme 24
+
+# Hyprland, permanent (add to hyprland.conf)
+env = HYPRCURSOR_THEME,dracula-cursor-theme
+env = HYPRCURSOR_SIZE,24
+env = XCURSOR_THEME,dracula-cursor-theme
+env = XCURSOR_SIZE,24
+
+# GNOME
+gsettings set org.gnome.desktop.interface cursor-theme dracula-cursor-theme
+```
+
+
+== How it works
 
 - The process of creating the cursor themes:
 
@@ -55,11 +86,17 @@ python src/cursor_utils.py --hypr --out-dir ./out
 python src/cursor_utils.py --hypr --x11 --out-dir ./out
 ```
 
+Run the tests:
+
+```bash
+python -m unittest discover -s tests
+```
+
 == Dracula Color Scheme
 
 This theme uses the classic dracula color palette:
 
-* **Background**: `#282A26` (dark background)
+* **Background**: `#282A36` (dark background)
 * **Primary**: `#BD93F9` (dracula purple)
 * **Red**: `#FF5555`, **Pink**: `#FF79C6`, **Green**: `#50FA7B`
 * **Cyan**: `#8BE9FD`, **Yellow**: `#F1FA8C`, **White**: `#F8F8F2`
